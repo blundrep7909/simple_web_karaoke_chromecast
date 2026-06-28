@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karaoke Queue</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d0d0d; color: #e0e0e0; }
+
+  .app {
+    max-width: 1200px; margin: 0 auto; padding: clamp(10px, 2vw, 20px);
+    height: 100%; display: flex; flex-direction: column;
+  }
+
+  header {
+    display: flex; align-items: center; gap: clamp(8px, 1.5vw, 12px);
+    margin-bottom: clamp(10px, 1.5vw, 16px); flex-wrap: wrap; flex-shrink: 0;
+  }
+  header h1 {
+    font-size: clamp(16px, 2.2vw, 24px);
+    background: linear-gradient(135deg, #ff0057, #ff6b35);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+  }
+  .search-box { flex: 1; display: flex; gap: 8px; min-width: 160px; }
+  .search-box input {
+    flex: 1; padding: clamp(8px, 1vw, 10px) clamp(10px, 1.5vw, 16px);
+    border: 1px solid #333; border-radius: 8px; background: #1a1a1a; color: #fff;
+    font-size: clamp(13px, 1.3vw, 15px); outline: none;
+  }
+  .search-box input:focus { border-color: #ff0057; }
+  .search-box button {
+    padding: clamp(8px, 1vw, 10px) clamp(14px, 1.8vw, 20px);
+    background: #ff0057; color: #fff; border: none; border-radius: 8px;
+    cursor: pointer; font-weight: 600; font-size: clamp(13px, 1.3vw, 15px);
+  }
+  .search-box button:hover { background: #e0004a; }
+
+  .ip-note { font-size: clamp(12px, 1vw, 13px); color: #666; white-space: nowrap; }
+  .ip-note a { color: #ff6b35; text-decoration: none; }
+  .ip-note a:hover { text-decoration: underline; }
+
+  .top-bar {
+    display: flex; align-items: center; gap: clamp(8px, 1.2vw, 14px);
+    padding: clamp(6px, 0.8vw, 10px) clamp(10px, 1.2vw, 14px);
+    background: #151515; border-radius: clamp(8px, 1vw, 12px);
+    border: 1px solid #222; flex-shrink: 0; margin-bottom: clamp(6px, 0.8vw, 10px);
+  }
+  .top-bar .vol-wrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .top-bar .vol-wrap .vol-icon { cursor: pointer; font-size: clamp(14px, 1.3vw, 18px); user-select: none; width: 24px; text-align: center; }
+  .top-bar .vol-wrap input[type=range] { width: clamp(60px, 8vw, 100px); height: 4px; accent-color: #ff6b35; cursor: pointer; }
+  .top-bar .ctrl-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .top-bar .ctrl-wrap button {
+    background: #2a2a2a; border: 1px solid #444; color: #ccc;
+    padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: clamp(13px, 1.2vw, 16px); line-height: 1;
+  }
+  .top-bar .ctrl-wrap button:hover { background: #3a3a3a; color: #fff; }
+  .top-bar .now-mini { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; margin-left: auto; }
+  .top-bar .now-mini .thumb { width: 32px; height: 18px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
+  .top-bar .now-mini .info { min-width: 0; }
+  .top-bar .now-mini .info .title { font-size: clamp(13px, 1.2vw, 15px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-bar .now-mini .info .channel { font-size: clamp(12px, 1vw, 13px); color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .layout {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr;
+    gap: clamp(8px, 1.2vw, 14px); flex: 1; min-height: 0;
+  }
+  .layout > * { min-width: 0; }
+  .left-col { display: flex; flex-direction: column; gap: clamp(10px, 1.5vw, 16px); min-height: 0; }
+  .search-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .search-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  .search-scroll::-webkit-scrollbar { width: 4px; }
+  .search-scroll::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+  .panel {
+    background: #151515; border-radius: clamp(8px, 1vw, 12px);
+    padding: clamp(10px, 1.5vw, 16px); border: 1px solid #222;
+  }
+  .panel h3 {
+    font-size: clamp(13px, 1.3vw, 15px); text-transform: uppercase;
+    letter-spacing: 1px; color: #888; margin-bottom: clamp(8px, 1vw, 12px);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel h3 .badge { color: #ff6b35; font-weight: 400; margin-left: auto; }
+
+  .btn-sm {
+    padding: clamp(3px, 0.5vw, 5px) clamp(8px, 1vw, 12px);
+    font-size: clamp(12px, 1.1vw, 14px); border-radius: 5px;
+    border: none; cursor: pointer; font-weight: 600;
+  }
+  .btn-play { background: #ff0057; color: #fff; }
+  .btn-play:hover { background: #cc0046; }
+  .btn-queue { background: #2a2a2a; color: #ccc; border: 1px solid #444; }
+  .btn-queue:hover { background: #3a3a3a; color: #fff; }
+  .btn-danger { background: transparent; color: #ff4444; border: 1px solid #ff444444; }
+  .btn-danger:hover { background: #ff444422; }
+  .btn-tv { background: #ff6b35; color: #fff; }
+  .btn-tv:hover { background: #e55a2b; }
+  .btn-move { background: transparent; color: #666; border: 1px solid #333; padding: 2px 6px; font-size: 12px; line-height: 1; }
+  .btn-move:hover { background: #2a2a2a; color: #aaa; }
+
+  .now-playing-card {
+    display: flex; align-items: center; gap: clamp(8px, 1vw, 12px);
+    padding: clamp(8px, 1vw, 12px); background: #1f1f1f; border-radius: 8px;
+  }
+  .now-playing-card .thumb {
+    width: clamp(60px, 7vw, 80px); height: clamp(34px, 4vw, 45px);
+    border-radius: 6px; object-fit: cover; flex-shrink: 0;
+  }
+  .now-playing-card .info { flex: 1; min-width: 0; }
+  .now-playing-card .info .title {
+    font-size: clamp(14px, 1.4vw, 16px); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .now-playing-card .info .channel { font-size: clamp(13px, 1.2vw, 15px); color: #888; }
+
+  .sidebar-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; min-width: 0; }
+  .queue-list {
+    list-style: none; display: flex; flex-direction: column; gap: 6px;
+    overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0;
+  }
+  .queue-list::-webkit-scrollbar { width: 4px; }
+  .queue-list::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+  .queue-item {
+    display: flex; align-items: center; gap: clamp(6px, 0.8vw, 10px);
+    padding: clamp(6px, 0.7vw, 8px); background: #1f1f1f; border-radius: 8px;
+  }
+  .queue-item:hover { background: #2a2a2a; }
+  .queue-item .thumb {
+    width: clamp(40px, 4.5vw, 52px); height: clamp(22px, 2.5vw, 29px);
+    border-radius: 4px; object-fit: cover; flex-shrink: 0;
+  }
+  .queue-item .info { flex: 1; min-width: 0; }
+  .queue-item .info .title {
+    font-size: clamp(13px, 1.2vw, 14px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .queue-item .info .channel { font-size: clamp(12px, 1vw, 13px); color: #888; }
+
+  .manual-add { display: flex; gap: 8px; margin-bottom: 12px; }
+  .manual-add input {
+    flex: 1; padding: clamp(6px, 0.7vw, 8px) clamp(8px, 1vw, 12px);
+    border: 1px solid #333; border-radius: 6px; background: #1a1a1a; color: #fff;
+    font-size: clamp(13px, 1.3vw, 15px); outline: none;
+  }
+  .manual-add input:focus { border-color: #ff6b35; }
+
+  .results-list { display: flex; flex-direction: column; gap: 6px; }
+  .result-item {
+    display: flex; align-items: center; gap: clamp(6px, 0.8vw, 10px);
+    padding: clamp(6px, 0.7vw, 8px); background: #1f1f1f; border-radius: 8px; cursor: pointer;
+  }
+  .result-item:hover { background: #2a2a2a; }
+  .result-item .thumb {
+    width: clamp(32px, 3.5vw, 40px); height: clamp(18px, 2vw, 22px);
+    border-radius: 4px; object-fit: cover; flex-shrink: 0;
+  }
+  .result-item .info { flex: 1; min-width: 0; }
+  .result-item .info .title {
+    font-size: clamp(13px, 1.2vw, 15px); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .result-item .info .title[data-overflow] { text-overflow: clip; }
+  .result-item .info .title[data-overflow] span {
+    display: inline-block;
+  }
+  .result-item:hover .info .title[data-overflow] span {
+    animation: marquee 8s linear infinite;
+  }
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    10% { transform: translateX(0); }
+    50% { transform: translateX(calc(-100% + var(--tw))); }
+    60% { transform: translateX(calc(-100% + var(--tw))); }
+    100% { transform: translateX(0); }
+  }
+  .result-item .info .channel { font-size: clamp(12px, 1vw, 13px); color: #888; }
+  .result-item .actions { display: flex; gap: 4px; }
+  .result-item .actions .btn-sm {
+    padding: clamp(3px, 0.5vw, 5px) clamp(6px, 0.7vw, 10px);
+    font-size: clamp(12px, 1.1vw, 13px);
+  }
+  .queue-actions { display: flex; gap: 3px; }
+
+  .rec-header { display: flex; align-items: center; gap: 8px; margin-bottom: clamp(8px, 1vw, 12px); }
+  .rec-header h3 { margin-bottom: 0; }
+  .rec-header select {
+    background: #1a1a1a; color: #e0e0e0; border: 1px solid #333; border-radius: 6px;
+    padding: clamp(4px, 0.5vw, 6px) clamp(6px, 0.7vw, 10px); font-size: clamp(13px, 1.3vw, 14px);
+    outline: none; cursor: pointer; margin-left: auto;
+  }
+  .rec-header select:focus { border-color: #ff6b35; }
+  .rec-list { display: flex; flex-direction: column; gap: 6px; }
+  .rec-item {
+    display: flex; align-items: center; gap: clamp(6px, 0.7vw, 10px);
+    padding: clamp(5px, 0.6vw, 8px); background: #1f1f1f; border-radius: 8px;
+  }
+  .rec-item:hover { background: #2a2a2a; }
+  .rec-item .thumb {
+    width: clamp(40px, 4vw, 50px); height: clamp(22px, 2.2vw, 28px);
+    border-radius: 4px; object-fit: cover; flex-shrink: 0;
+  }
+  .rec-item .info { flex: 1; min-width: 0; }
+  .rec-item .info .title, .queue-item .info .title {
+    font-size: clamp(13px, 1.2vw, 15px); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rec-item .info .title[data-overflow], .queue-item .info .title[data-overflow] { text-overflow: clip; }
+  .rec-item .info .title[data-overflow] span, .queue-item .info .title[data-overflow] span {
+    display: inline-block;
+  }
+  .rec-item:hover .info .title[data-overflow] span, .queue-item:hover .info .title[data-overflow] span {
+    animation: marquee 8s linear infinite;
+  }
+  .rec-item .info .channel { font-size: clamp(12px, 1vw, 13px); color: #888; }
+  .rec-item .actions { display: flex; gap: 3px; flex-shrink: 0; }
+  .rec-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  .rec-scroll::-webkit-scrollbar { width: 4px; }
+  .rec-scroll::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+  .rec-panel { display: flex; flex-direction: column; min-height: 0; }
+
+  .empty-state { text-align: center; padding: clamp(20px, 3vw, 32px) 20px; color: #555; font-size: clamp(12px, 1.2vw, 14px); }
+  .toast { position: fixed; bottom: clamp(16px, 2vw, 24px); right: clamp(16px, 2vw, 24px); background: #1a1a1a; border: 1px solid #333; padding: clamp(8px, 1vw, 12px) clamp(14px, 1.8vw, 20px); border-radius: 8px; font-size: clamp(12px, 1.2vw, 14px); opacity: 0; transform: translateY(10px); transition: all .3s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 900px) {
+    html, body { overflow: auto; height: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .layout { display: flex; flex-direction: column; gap: clamp(8px, 1.2vw, 14px); }
+    header { flex-direction: column; align-items: stretch; flex-shrink: 0; }
+    header h1 { white-space: normal; text-align: center; }
+    .search-box { width: 100%; flex: none; min-width: 0; }
+    .search-box input { min-width: 0; }
+    .panel { min-width: 0; }
+    .rec-scroll { max-height: 300px; }
+    .queue-list { max-height: 200px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <h1>🎤 Karaoke Queue</h1>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Cari lagu..." autofocus>
+  </div>
+  <div class="ip-note" id="ipNote"></div>
+</header>
+
+<div class="top-bar">
+  <div class="vol-wrap">
+    <span class="vol-icon" id="volIcon">🔊</span>
+    <input type="range" id="volSlider" min="0" max="100" value="70">
+  </div>
+  <div class="ctrl-wrap">
+    <button id="btnPlayPause" title="Play/Pause">⏯</button>
+    <button id="btnNext" title="Next">⏭</button>
+  </div>
+  <div class="now-mini" id="nowMini">
+    <img class="thumb" src="" alt="" id="nowMiniThumb">
+    <div class="info">
+      <div class="title" id="nowMiniTitle">Tidak ada lagu</div>
+      <div class="channel" id="nowMiniChannel"></div>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="left-col">
+    <div class="panel">
+      <h3>▶ Sedang Diputar</h3>
+      <div id="nowPlayingArea">
+        <div class="empty-state">Belum ada lagu. Cari atau paste URL.</div>
+      </div>
+    </div>
+
+    <div class="panel search-panel">
+      <h3>🔍 Hasil Pencarian</h3>
+      <div class="search-scroll">
+        <div id="searchResults"></div>
+        <div id="searchEmpty" class="empty-state" style="display:none;">
+          Klik cari atau paste URL YouTube
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel rec-panel">
+    <div class="rec-header">
+      <h3>🎶 Rekomendasi</h3>
+      <button class="btn-sm btn-queue" id="recRefresh" style="padding:2px 6px;font-size:11px;">↻</button>
+      <select id="recCat">
+        <option value="indonesia">🇮🇩 Indonesia Remix</option>
+        <option value="barat">🌍 Barat Remix</option>
+        <option value="indonesia-top">🇮🇩 Indonesia Top</option>
+        <option value="barat-top">🌍 Barat Top</option>
+        <option value="mandarin">🇨🇳 Mandarin Top Chart</option>
+        <option value="korea">Korea Top Chart</option>
+        <option value="indo-new">Indonesia New Entry</option>
+        <option value="english-new">English New Entry</option>
+        <option value="history">History</option>
+      </select>
+    </div>
+    <div class="rec-scroll">
+      <div class="rec-list" id="recList"></div>
+      <div id="recEmpty" class="empty-state">Pilih kategori untuk melihat rekomendasi</div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;min-height:0;">
+    <div class="panel sidebar-panel">
+      <h3>📋 Antrian <span class="badge" id="queueCount"></span></h3>
+      <div class="manual-add">
+        <input type="text" id="manualUrl" placeholder="Paste URL YouTube...">
+        <button class="btn-sm btn-queue" id="manualAddBtn">Tambah</button>
+      </div>
+      <ul class="queue-list" id="queueList"></ul>
+      <div id="queueEmpty" class="empty-state" style="padding:16px;display:none;">Antrian kosong</div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let state = { queue: [], current: null };
+let lastPlayedId = null;
+
+const $ = id => document.getElementById(id);
+const searchInput = $('searchInput');
+const nowPlayingArea = $('nowPlayingArea'), queueList = $('queueList');
+const queueEmpty = $('queueEmpty'), queueCount = $('queueCount');
+const searchResults = $('searchResults'), manualUrl = $('manualUrl'), manualAddBtn = $('manualAddBtn');
+const toast = $('toast');
+
+// --- SSE real-time updates ---
+const es = new EventSource('/api/events');
+es.onmessage = e => {
+  state = JSON.parse(e.data);
+  updateUI();
+  if (state.current && state.current.id !== lastPlayedId) {
+    lastPlayedId = state.current.id;
+    if (window.innerWidth > 700) {
+      openPlayer(state.current.id);
+    }
+  }
+};
+
+// --- Fetch state on load ---
+fetch('/api/state').then(r => r.json()).then(s => {
+  state = s;
+  lastPlayedId = s.current ? s.current.id : null;
+  updateUI();
+});
+
+fetch('/api/ip').then(r => r.json()).then(d => {
+  $('ipNote').innerHTML = `📱 <a href="http://${d.ip}:${d.port}" target="_blank">${d.ip}:${d.port}</a>`;
+});
+
+const PLAYER_WIN = 'karaoke_player';
+const PLAYER_HTML = 'player.html';
+let playerWin = null;
+
+function openPlayer(id) {
+  if (playerWin && !playerWin.closed) {
+    playerWin.location.href = PLAYER_HTML + '?v=' + id;
+  } else {
+    playerWin = window.open(PLAYER_HTML + '?v=' + id, PLAYER_WIN);
+  }
+}
+
+// --- Top bar controls ---
+const volSlider = $('volSlider');
+const volIcon = $('volIcon');
+const btnPlayPause = $('btnPlayPause');
+const btnNext = $('btnNext');
+const nowMiniThumb = $('nowMiniThumb');
+const nowMiniTitle = $('nowMiniTitle');
+const nowMiniChannel = $('nowMiniChannel');
+
+const savedVol = localStorage.getItem('volume');
+if (savedVol !== null) volSlider.value = savedVol;
+updateVolIcon(volSlider.value);
+
+volSlider.oninput = () => {
+  const v = parseInt(volSlider.value);
+  localStorage.setItem('volume', v);
+  updateVolIcon(v);
+  if (playerWin && !playerWin.closed) playerWin.postMessage({ type: 'volume', value: v }, '*');
+};
+
+volIcon.onclick = () => {
+  const cur = parseInt(volSlider.value);
+  if (cur > 0) {
+    volSlider.dataset.prev = cur;
+    volSlider.value = 0;
+  } else {
+    volSlider.value = volSlider.dataset.prev || 70;
+  }
+  volSlider.oninput();
+};
+
+function updateVolIcon(v) {
+  volIcon.textContent = v == 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
+}
+
+btnPlayPause.onclick = () => {
+  if (playerWin && !playerWin.closed) playerWin.postMessage({ type: 'playpause' }, '*');
+};
+
+btnNext.onclick = async () => {
+  const r = await apiPost('/api/next', {});
+  if (r.ok && r.current) openPlayer(r.current.id);
+};
+
+// --- API helpers ---
+async function apiPost(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+function playVideo(id, title, channel, thumb) {
+  apiPost('/api/play', { id, title, channel, thumb });
+}
+
+function addToQueue(id, title, channel, thumb) {
+  apiPost('/api/queue', { id, title, channel, thumb }).then(d => {
+    if (d.error === 'already in queue') showToast('Udah di antrian');
+    else showToast(`"${title}" ditambahkan`);
+  });
+}
+
+function removeFromQueue(index) {
+  apiPost('/api/queue/remove', { index });
+}
+
+function moveInQueue(from, to) {
+  apiPost('/api/queue/move', { from, to });
+}
+
+// --- Search ---
+// --- Recommendations ---
+const recCat = $('recCat');
+const recList = $('recList');
+const recEmpty = $('recEmpty');
+const recRefresh = $('recRefresh');
+
+async function loadRecs() {
+  const cat = recCat.value;
+  recList.innerHTML = '<div style="text-align:center;padding:16px;color:#888;">Memuat...</div>';
+  const navCats = { 'indonesia-top': 1, 'barat-top': 1, mandarin: 1, korea: 1, 'indo-new': 1, 'english-new': 1 };
+  const endpoint = navCats[cat] ? '/api/nav-chart' : '/api/recommend';
+  try {
+    const r = await fetch(endpoint + '?cat=' + cat + '&_=' + Date.now());
+    const data = await r.json();
+    if (data.error) { recList.innerHTML = '<div style="text-align:center;padding:16px;color:#ff6b35;">⚠️ Gagal</div>'; return; }
+    if (!data.items || !data.items.length) { recList.innerHTML = '<div class="empty-state">Tidak ada hasil</div>'; return; }
+    recList.innerHTML = '';
+    data.items.forEach(item => {
+      const id = item.id.videoId, s = item.snippet, t = s.thumbnails.medium || s.thumbnails.default;
+      const el = document.createElement('div');
+      el.className = 'rec-item';
+      el.dataset.id = id;
+      el.dataset.title = s.title;
+      el.dataset.channel = s.channelTitle;
+      el.dataset.thumb = t.url;
+      el.innerHTML = `<img class="thumb" src="${eA(t.url)}" alt="" loading="lazy">
+        <div class="info">
+          <div class="title"><span>${eH(s.title)}</span></div>
+          <div class="channel">${eH(s.channelTitle)}</div>
+        </div>
+        <div class="actions">
+          <button class="btn-sm btn-tv" data-action="tv" style="padding:4px 8px;font-size:10px;">📺</button>
+          <button class="btn-sm btn-queue" data-action="queue" style="padding:4px 8px;font-size:10px;">+</button>
+        </div>`;
+      recList.appendChild(el);
+    });
+    recList.querySelectorAll('.title').forEach(el => {
+      if (el.scrollWidth > el.clientWidth) {
+        el.dataset.overflow = 'true';
+        el.style.setProperty('--tw', el.clientWidth + 'px');
+      }
+    });
+    // Filter non-embeddable
+    const ids = data.items.map(i => i.id.videoId);
+    fetch('/api/check-embed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
+      .then(r => r.json()).then(d => {
+        if (!d.items) return;
+        d.items.forEach(v => { if (v.status && v.status.embeddable === false) { const el = recList.querySelector(`[data-id="${v.id}"]`); if (el) el.remove(); } });
+      });
+  } catch {
+    recList.innerHTML = '<div style="text-align:center;padding:16px;color:#888;">Gagal terhubung</div>';
+  }
+}
+
+recCat.onchange = loadRecs;
+recRefresh.onclick = loadRecs;
+recCat.onchange();
+
+recList.onclick = e => {
+  const el = e.target.closest('.rec-item');
+  if (!el) return;
+  const id = dA(el.dataset.id), title = dA(el.dataset.title), channel = dA(el.dataset.channel), thumb = dA(el.dataset.thumb);
+  if (e.target.dataset.action === 'queue') addToQueue(id, title, channel, thumb);
+  else playVideo(id, title, channel, thumb);
+};
+
+// --- Search ---
+searchInput.onkeydown = e => { if (e.key === 'Enter') searchVideos(); };
+
+async function searchVideos() {
+  const q = searchInput.value.trim();
+  if (!q) return;
+  searchResults.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">Mencari...</div>';
+  try {
+    const r = await fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q }) });
+    const data = await r.json();
+    if (data.error) {
+      searchResults.innerHTML = `<div style="text-align:center;padding:20px;color:#ff6b35;">⚠️ ${data.error.message}</div>`;
+      return;
+    }
+    renderResults(data.items);
+  } catch {
+    searchResults.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">Gagal terhubung</div>';
+  }
+}
+
+function renderResults(items) {
+  if (!items || !items.length) { searchResults.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">Ngga ada hasil</div>'; return; }
+
+  const list = document.createElement('div');
+  list.className = 'results-list';
+  items.forEach(item => {
+    const id = item.id.videoId, s = item.snippet, t = s.thumbnails.medium || s.thumbnails.default;
+    const el = document.createElement('div');
+    el.className = 'result-item';
+    el.dataset.id = id;
+    el.dataset.title = s.title;
+    el.dataset.channel = s.channelTitle;
+    el.dataset.thumb = t.url;
+    el.innerHTML = `<img class="thumb" src="${eA(t.url)}" alt="" loading="lazy">
+      <div class="info">
+        <div class="title"><span>${eH(s.title)}</span></div>
+        <div class="channel">${eH(s.channelTitle)}</div>
+      </div>
+      <div class="actions">
+        <button class="btn-sm btn-tv" data-action="tv">📺</button>
+        <button class="btn-sm btn-queue" data-action="queue">+</button>
+      </div>`;
+    list.appendChild(el);
+  });
+  searchResults.innerHTML = '';
+  searchResults.appendChild(list);
+
+  // Marquee setup untuk title yang overflow
+  searchResults.querySelectorAll('.title').forEach(el => {
+    if (el.scrollWidth > el.clientWidth) {
+      el.dataset.overflow = 'true';
+      el.style.setProperty('--tw', el.clientWidth + 'px');
+    }
+  });
+
+  // Filter non-embeddable
+  const ids = items.map(i => i.id.videoId);
+  fetch('/api/check-embed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.items) return;
+      data.items.forEach(v => {
+        if (v.status && v.status.embeddable === false) {
+          const el = searchResults.querySelector(`[data-id="${v.id}"]`);
+          if (el) el.remove();
+        }
+      });
+    });
+}
+
+searchResults.onclick = e => {
+  const el = e.target.closest('.result-item');
+  if (!el) return;
+  const id = dA(el.dataset.id), title = dA(el.dataset.title), channel = dA(el.dataset.channel), thumb = dA(el.dataset.thumb);
+  if (e.target.dataset.action === 'queue') addToQueue(id, title, channel, thumb);
+  else playVideo(id, title, channel, thumb);
+};
+
+// --- Update UI from state ---
+function updateUI() {
+  // Now playing
+  if (state.current) {
+    const c = state.current;
+    nowPlayingArea.innerHTML = `<div class="now-playing-card">
+      <img class="thumb" src="${eA(c.thumb || '')}" alt="">
+      <div class="info">
+        <div class="title">${eH(c.title)}</div>
+        <div class="channel">${eH(c.channel || '')}</div>
+      </div>
+      <button class="btn-sm btn-tv" id="reopenPlayer">📺 Buka Player</button>
+    </div>`;
+    document.getElementById('reopenPlayer').onclick = () => openPlayer(state.current.id);
+  } else {
+    nowPlayingArea.innerHTML = '<div class="empty-state">Belum ada lagu</div>';
+  }
+
+  // Mini now-playing in top bar
+  if (state.current) {
+    nowMiniThumb.src = eA(state.current.thumb || '');
+    nowMiniTitle.textContent = state.current.title || '';
+    nowMiniChannel.textContent = state.current.channel || '';
+  } else {
+    nowMiniTitle.textContent = 'Tidak ada lagu';
+    nowMiniChannel.textContent = '';
+  }
+
+  // Queue
+  const q = state.queue;
+  if (!q.length) {
+    queueList.innerHTML = '';
+    queueEmpty.style.display = 'block';
+    queueCount.textContent = '';
+    return;
+  }
+  queueEmpty.style.display = 'none';
+  queueCount.textContent = q.length;
+  queueList.innerHTML = q.map((item, i) =>
+    `<li class="queue-item" data-idx="${i}">
+      <img class="thumb" src="${eA(item.thumb || '')}" alt="">
+      <div class="info">
+        <div class="title"><span>${eH(item.title || item.id)}</span></div>
+        <div class="channel">${eH(item.channel || '')}</div>
+      </div>
+      <div class="queue-actions">
+        <button class="btn-sm btn-move" data-move="${i},${i-1}" ${i === 0 ? 'disabled style="opacity:.2"' : ''}>▲</button>
+        <button class="btn-sm btn-move" data-move="${i},${i+1}" ${i === q.length-1 ? 'disabled style="opacity:.2"' : ''}>▼</button>
+        <button class="btn-sm btn-tv" data-play="${i}">📺</button>
+        <button class="btn-sm btn-danger" data-del="${i}">✕</button>
+      </div>
+    </li>`
+  ).join('');
+  queueList.querySelectorAll('.title').forEach(el => {
+    if (el.scrollWidth > el.clientWidth) {
+      el.dataset.overflow = 'true';
+      el.style.setProperty('--tw', el.clientWidth + 'px');
+    }
+  });
+  queueList.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
+    const item = q[parseInt(b.dataset.play)];
+    if (item) playVideo(item.id, item.title, item.channel, item.thumb);
+  });
+  queueList.querySelectorAll('[data-del]').forEach(b => b.onclick = () => removeFromQueue(parseInt(b.dataset.del)));
+  queueList.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
+    const [from, to] = b.dataset.move.split(',').map(Number);
+    if (from >= 0 && to >= 0 && to < q.length) moveInQueue(from, to);
+  });
+}
+
+// --- Manual URL add ---
+manualAddBtn.onclick = addManual;
+manualUrl.onkeydown = e => { if (e.key === 'Enter') addManual(); };
+
+async function addManual() {
+  const url = manualUrl.value.trim();
+  if (!url) return;
+  let id = '';
+  const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+  if (m) id = m[1];
+  else if (/^[a-zA-Z0-9_-]{11}$/.test(url)) id = url;
+  if (!id) { showToast('URL ngga valid'); return; }
+  manualUrl.value = '';
+  try {
+    const r = await fetch('/api/video', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    const data = await r.json();
+    if (data.items && data.items[0]) {
+      const s = data.items[0].snippet;
+      const t = s.thumbnails.medium || s.thumbnails.default;
+      addToQueue(id, s.title, s.channelTitle, t.url);
+    } else addToQueue(id, id, '', '');
+  } catch {
+    addToQueue(id, id, '', '');
+  }
+}
+
+// --- Helpers ---
+function eH(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function eA(s) { return eH(s).replace(/"/g, '&quot;'); }
+function dA(s) { if (!s) return ''; const d = document.createElement('div'); d.innerHTML = s; return d.textContent || ''; }
+
+let tt;
+function showToast(m) { toast.textContent = m; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 2500); }
+
+document.onkeydown = e => {
+  if ((e.key === '/' && e.target.tagName !== 'INPUT') || (e.key === 'f' && (e.ctrlKey || e.metaKey))) {
+    e.preventDefault(); searchInput.focus();
+  }
+};
+</script>
+</body>
+</html>

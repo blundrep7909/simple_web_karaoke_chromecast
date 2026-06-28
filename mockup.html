@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karaoke Layout Mockup</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0D0B14; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; padding: 20px; gap: 30px; flex-wrap: wrap; }
+  
+  .device { background: #13101e; border-radius: 24px; padding: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .screen { background: #0a0812; border-radius: 16px; overflow: hidden; position: relative; }
+  
+  /* Portrait (phone) */
+  .portrait .screen { width: 240px; height: 500px; }
+  /* Landscape (Tab S7 ratio ~16:10) */
+  .landscape .screen { width: 480px; height: 300px; }
+  
+  .label { color: #555; text-align: center; padding-top: 10px; font-size: 11px; letter-spacing: .5px; }
+  
+  /* ----- PORTRAIT LAYOUT ----- */
+  .portrait-layout { display: flex; flex-direction: column; height: 100%; }
+  .p-title { padding: 4px 10px; color: #00E5FF; font-size: 9px; font-weight: bold; background: #0a0812; }
+  .p-search { display: flex; gap: 4px; padding: 6px; background: #14112b; align-items: center; }
+  .p-search input { flex:1; height: 28px; background: #1a1730; border: none; border-radius: 4px; padding: 0 8px; color: #aaa; font-size: 10px; }
+  .p-search .btn { height: 28px; background: #C77DFF; border: none; border-radius: 4px; color: #fff; font-size: 10px; padding: 0 10px; cursor:default; }
+  .p-search .mic { width: 28px; height: 28px; background: #1a1730; border-radius: 4px; display: flex; align-items:center; justify-content:center; color:#555; font-size:14px; }
+  
+  .p-player { height: 200px; background: #000; display: flex; align-items: center; justify-content: center; position: relative; }
+  .p-player .visualizer { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 2px; padding: 8px 6px; }
+  .p-player .bar { flex:1; background: linear-gradient(to top, #C77DFF, #00E5FF); border-radius: 2px 2px 0 0; min-height: 4px; }
+  .p-player .overlay-text { position: relative; z-index: 1; color: #444; font-size: 10px; letter-spacing: 2px; }
+  
+  .p-nowplaying { background: #161229; padding: 6px 8px; }
+  .p-controls { display: flex; align-items: center; gap: 2px; }
+  .p-info { flex:1; min-width:0; }
+  .p-info .title { color: #ddd; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-info .channel { color: #555; font-size: 8px; }
+  .p-btns { display: flex; align-items: center; }
+  .p-btns .ico { width: 24px; height: 24px; display: flex; align-items:center; justify-content:center; color:#aaa; font-size:12px; cursor:default; }
+  
+  .p-tabs { display: flex; }  
+  .p-tabs .tab { flex:1; padding: 5px; text-align: center; color: #555; font-size: 8px; border-bottom: 2px solid transparent; }
+  .p-tabs .tab.active { color: #C77DFF; border-bottom-color: #C77DFF; }
+  
+  .p-content { flex:1; display: flex; align-items: center; justify-content: center; color: #333; font-size: 10px; }
+  
+  /* ----- LANDSCAPE LAYOUT ----- */
+  .landscape-layout { display: flex; height: 100%; }
+  .l-left { flex: 1.6; display: flex; flex-direction: column; background: #000; }
+  
+  .l-player { flex: 2; background: #000; position: relative; display: flex; align-items: center; justify-content: center; min-height: 120px; }
+  .l-player .visualizer { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 1.5px; padding: 6px 4px; }
+  .l-player .bar { flex:1; background: linear-gradient(to top, #C77DFF, #00E5FF); border-radius: 2px 2px 0 0; min-height: 3px; }
+  
+  .l-nowplaying { background: #161229; padding: 4px 6px; }
+  .l-controls { display: flex; align-items: center; gap: 2px; }
+  .l-info { flex:1; min-width:0; }
+  .l-info .title { color: #ddd; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l-info .channel { color: #555; font-size: 7px; }
+  .l-btns { display: flex; align-items: center; }
+  .l-btns .ico { width: 20px; height: 20px; display: flex; align-items:center; justify-content:center; color:#aaa; font-size:10px; cursor:default; }
+  
+  .l-queue { flex: 1; overflow: hidden; padding: 6px; }
+  .l-queue .q-title { color: #555; font-size: 7px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .l-queue .q-item { padding: 4px; border-bottom: 1px solid #1a1730; font-size: 8px; color: #666; }
+  
+  .l-right { flex: 1; display: flex; flex-direction: column; border-left: 1px solid #14112b; }
+  .l-search { display: flex; gap: 4px; padding: 4px; background: #14112b; align-items: center; }
+  .l-search input { flex:1; height: 24px; background: #1a1730; border: none; border-radius: 4px; padding: 0 6px; color: #aaa; font-size: 9px; }
+  .l-search .btn { height: 24px; background: #C77DFF; border: none; border-radius: 4px; color: #fff; font-size: 9px; padding: 0 8px; cursor:default; }
+  .l-tabstrip { display: flex; }
+  .l-tabstrip .tab { flex:1; padding: 4px; text-align: center; color: #555; font-size: 7px; border-bottom: 2px solid transparent; }
+  .l-tabstrip .tab.active { color: #C77DFF; border-bottom-color: #C77DFF; }
+  .l-results { flex:1; display: flex; align-items: center; justify-content: center; color: #333; font-size: 9px; }
+
+  .tag { color: #444; font-size: 9px; padding: 4px 0 2px; }
+</style>
+</head>
+<body>
+
+<!-- PORTRAIT (Before / OLD) -->
+<div class="device portrait">
+  <div class="label">PORTRAIT · SEBELUM</div>
+  <div class="screen">
+    <div class="portrait-layout">
+      <div class="p-title">SHINERLA KARAOKE</div>
+      <div class="p-search"><input><div class="btn">Cari</div><div class="mic">🎤</div></div>
+      <div class="p-player" style="height:190px">
+        <div class="visualizer">
+          <div class="bar" style="height:60%"></div><div class="bar" style="height:30%"></div><div class="bar" style="height:70%"></div><div class="bar" style="height:40%"></div><div class="bar" style="height:80%"></div><div class="bar" style="height:20%"></div><div class="bar" style="height:55%"></div><div class="bar" style="height:90%"></div>
+        </div>
+        <div class="overlay-text">♪ VIDEO PLAYER</div>
+      </div>
+      <div class="p-nowplaying">
+        <div class="p-controls">
+          <div style="width:36px;height:20px;background:#0a0812;border-radius:2px;margin-right:6px"></div>
+          <div class="p-info"><div class="title">Judul Lagu — Artis</div><div class="channel">YouTube</div></div>
+          <div class="p-btns">
+            <div class="ico">▶</div>
+            <div class="ico" style="margin-left:2px">⏭</div>
+            <div class="ico" style="margin-left:2px">📡</div>
+            <div class="ico">▼</div>
+          </div>
+        </div>
+      </div>
+      <div class="p-tabs">
+        <div class="tab active">Cari</div><div class="tab">Antrian</div><div class="tab">Rekom</div><div class="tab">Riwayat</div>
+      </div>
+      <div class="p-content">⟵ Cari lagu untuk mulai ⟶</div>
+    </div>
+  </div>
+</div>
+
+<!-- PORTRAIT (After / NEW) -->
+<div class="device portrait">
+  <div class="label">PORTRAIT · SESUDAH</div>
+  <div class="screen">
+    <div class="portrait-layout">
+      <div class="p-title">SHINERLA KARAOKE</div>
+      <div class="p-search"><input><div class="btn">Cari</div><div class="mic">🎤</div></div>
+      <div class="p-player" style="height:260px">
+        <div class="visualizer">
+          <div class="bar" style="height:65%"></div><div class="bar" style="height:35%"></div><div class="bar" style="height:75%"></div><div class="bar" style="height:45%"></div><div class="bar" style="height:85%"></div><div class="bar" style="height:25%"></div><div class="bar" style="height:60%"></div><div class="bar" style="height:95%"></div>
+        </div>
+        <div class="overlay-text">♪ VIDEO PLAYER LEBIH BESAR</div>
+      </div>
+      <div class="p-nowplaying">
+        <div class="p-controls">
+          <div style="width:36px;height:20px;background:#0a0812;border-radius:2px;margin-right:6px"></div>
+          <div class="p-info"><div class="title">Judul Lagu — Artis</div><div class="channel">YouTube</div></div>
+          <div class="p-btns">
+            <div class="ico">▶</div>
+            <div class="ico" style="margin-left:6px">⏭</div>
+            <div class="ico" style="margin-left:6px">📡</div>
+            <div class="ico">▼</div>
+          </div>
+        </div>
+      </div>
+      <div class="p-tabs">
+        <div class="tab active">Cari</div><div class="tab">Antrian</div><div class="tab">Rekom</div><div class="tab">Riwayat</div>
+      </div>
+      <div class="p-content">⟵ Cari lagu untuk mulai ⟶</div>
+    </div>
+  </div>
+</div>
+
+<!-- LANDSCAPE (Before / OLD) -->
+<div class="device landscape">
+  <div class="label">LANDSCAPE · SEBELUM</div>
+  <div class="screen">
+    <div class="landscape-layout">
+      <div class="l-left">
+        <div class="l-player" style="flex:1;min-height:100px">
+          <div class="visualizer">
+            <div class="bar" style="height:50%"></div><div class="bar" style="height:25%"></div><div class="bar" style="height:65%"></div><div class="bar" style="height:35%"></div><div class="bar" style="height:75%"></div><div class="bar" style="height:15%"></div>
+          </div>
+          <div class="overlay-text" style="position:relative;z-index:1;color:#333;font-size:8px">♪ VIDEO</div>
+        </div>
+        <div class="l-nowplaying">
+          <div class="l-controls">
+            <div style="width:28px;height:16px;background:#0a0812;border-radius:2px;margin-right:6px"></div>
+            <div class="l-info"><div class="title">Judul Lagu — Artis</div><div class="channel">YouTube</div></div>
+            <div class="l-btns">
+              <div class="ico">▶</div>
+              <div class="ico" style="margin-left:2px">⏭</div>
+              <div class="ico" style="margin-left:2px">📡</div>
+              <div class="ico">▼</div>
+            </div>
+          </div>
+        </div>
+        <div class="l-queue">
+          <div class="q-title">Antrian</div>
+          <div class="q-item">Lagu 1 — Artis</div>
+          <div class="q-item">Lagu 2 — Artis</div>
+          <div class="q-item">Lagu 3 — Artis</div>
+        </div>
+      </div>
+      <div class="l-right">
+        <div class="l-search"><input><div class="btn">Cari</div></div>
+        <div class="l-tabstrip">
+          <div class="tab active">Cari</div><div class="tab">Rekom</div><div class="tab">Riwayat</div>
+        </div>
+        <div class="l-results">Hasil pencarian...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LANDSCAPE (After / NEW - bigger player) -->
+<div class="device landscape">
+  <div class="label">LANDSCAPE · SESUDAH</div>
+  <div class="screen">
+    <div class="landscape-layout">
+      <div class="l-left">
+        <div class="l-player" style="flex:2;min-height:140px">
+          <div class="visualizer">
+            <div class="bar" style="height:55%"></div><div class="bar" style="height:30%"></div><div class="bar" style="height:70%"></div><div class="bar" style="height:40%"></div><div class="bar" style="height:80%"></div><div class="bar" style="height:20%"></div><div class="bar" style="height:65%"></div><div class="bar" style="height:90%"></div>
+          </div>
+          <div class="overlay-text" style="position:relative;z-index:1;color:#333;font-size:10px">♪ VIDEO LEBIH BESAR (weight 2)</div>
+        </div>
+        <div class="l-nowplaying">
+          <div class="l-controls">
+            <div style="width:28px;height:16px;background:#0a0812;border-radius:2px;margin-right:6px"></div>
+            <div class="l-info"><div class="title">Judul Lagu — Artis</div><div class="channel">YouTube</div></div>
+            <div class="l-btns">
+              <div class="ico">▶</div>
+              <div class="ico" style="margin-left:4px">⏭</div>
+              <div class="ico" style="margin-left:4px">📡</div>
+              <div class="ico">▼</div>
+            </div>
+          </div>
+        </div>
+        <div class="l-queue">
+          <div class="q-title">Antrian</div>
+          <div class="q-item">Lagu 1 — Artis</div>
+          <div class="q-item">Lagu 2 — Artis</div>
+          <div class="q-item">Lagu 3 — Artis</div>
+        </div>
+      </div>
+      <div class="l-right">
+        <div class="l-search"><input><div class="btn">Cari</div></div>
+        <div class="l-tabstrip">
+          <div class="tab active">Cari</div><div class="tab">Rekom</div><div class="tab">Riwayat</div>
+        </div>
+        <div class="l-results">Hasil pencarian...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

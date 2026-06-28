@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karaoke Player</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  #playerWrap { width: 100%; height: 100%; position: relative; background: #000; }
+  #playerContainer { width: 100%; height: 100%; }
+  #playerWrap iframe { width: 100%; height: 100%; border: none; }
+
+
+
+  #fallback {
+    display: none; position: absolute; inset: 0;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    background: #0d0d0d; color: #fff; padding: 20px; text-align: center;
+  }
+  #fallback.show { display: flex; }
+  #fallback h2 { font-size: 18px; color: #aaa; }
+</style>
+</head>
+<body>
+
+<div id="playerWrap">
+  <div id="playerContainer"></div>
+  <div id="fallback">
+    <h2>⛔ Video tidak bisa diputar</h2>
+    <a id="ytLink" href="#" target="_blank" style="padding:12px 28px;background:#ff0057;color:#fff;border-radius:8px;text-decoration:none;font-size:16px;font-weight:600;">📺 Buka di YouTube.com</a>
+  </div>
+</div>
+
+
+
+<script>
+const params = new URLSearchParams(location.search);
+let videoId = params.get('v');
+
+if (!videoId) {
+  document.getElementById('fallback').classList.add('show');
+  document.querySelector('#fallback h2').textContent = '❌ Tidak ada video ID';
+} else {
+  document.title = 'Karaoke Player';
+
+  const ytUrl = 'https://www.youtube.com/watch?v=' + videoId;
+  document.getElementById('ytLink').href = ytUrl;
+
+  let player;
+
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('playerContainer', {
+      height: '100%',
+      width: '100%',
+      playerVars: { autoplay: 1, controls: 1, rel: 0, enablejsapi: 1, modestbranding: 1 },
+      events: {
+        onReady: () => {
+          player.loadVideoById(videoId);
+          const vol = parseInt(localStorage.getItem('volume'));
+          if (vol >= 0 && vol <= 100) player.setVolume(vol);
+        },
+        onStateChange: e => {
+          if (e.data === YT.PlayerState.ENDED) {
+            fetch('/api/ended', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ videoId }) });
+          }
+        },
+        onError: () => {
+          document.getElementById('fallback').classList.add('show');
+        },
+      },
+    });
+  }
+
+  window.addEventListener('message', e => {
+    if (!player || !player.setVolume) return;
+    const d = e.data;
+    if (d.type === 'volume') player.setVolume(d.value);
+    else if (d.type === 'playpause') {
+      const s = player.getPlayerState();
+      if (s === YT.PlayerState.PLAYING) player.pauseVideo();
+      else player.playVideo();
+    }
+  });
+
+  window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+  const tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+}
+</script>
+</body>
+</html>
