@@ -238,6 +238,29 @@
     .rec-scroll { max-height: 300px; }
     .queue-list { max-height: 200px; }
   }
+
+  .player-toggle {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; background: #151515; border: 1px solid #222;
+    border-radius: 8px; cursor: pointer; flex-shrink: 0;
+    font-size: clamp(12px, 1vw, 14px); color: #888; margin-bottom: 6px;
+    transition: background .2s; user-select: none;
+  }
+  .player-toggle:hover { background: #1f1f1f; color: #e0e0e0; }
+  .player-toggle.active { color: #ff6b35; border-color: #ff6b3544; }
+  #playerWrap {
+    display: none; position: relative; background: #000; border-radius: 8px;
+    overflow: hidden; margin-bottom: clamp(8px, 1.2vw, 14px); flex-shrink: 0;
+  }
+  #playerWrap.show { display: block; }
+  #playerContainer { width: 100%; aspect-ratio: 16/9; max-height: 60vh; }
+  #playerContainer iframe { width: 100%; height: 100%; border: none; }
+  #fallback {
+    display: none; position: absolute; inset: 0;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    background: #0d0d0d; color: #fff;
+  }
+  #fallback.show { display: flex; }
 </style>
 </head>
 <body>
@@ -266,6 +289,16 @@
       <div class="title" id="nowMiniTitle">Tidak ada lagu</div>
       <div class="channel" id="nowMiniChannel"></div>
     </div>
+  </div>
+</div>
+
+<div class="player-toggle" id="playerToggle">📺 Aktifkan Player</div>
+
+<div id="playerWrap">
+  <div id="playerContainer"></div>
+  <div id="fallback">
+    <h2>⛔ Video tidak bisa diputar</h2>
+    <a id="ytLink" href="#" target="_blank" style="padding:12px 28px;background:#ff0057;color:#fff;border-radius:8px;text-decoration:none;font-size:16px;font-weight:600;">📺 Buka di YouTube.com</a>
   </div>
 </div>
 
@@ -331,6 +364,8 @@
 <script>
 let state = { queue: [], current: null };
 let lastPlayedId = null;
+let ytPlayer = null;
+let playerActive = false; // false = controller mode (HP/remote), true = player mode (laptop/TV)
 
 const $ = id => document.getElementById(id);
 const searchInput = $('searchInput');
@@ -338,6 +373,79 @@ const nowPlayingArea = $('nowPlayingArea'), queueList = $('queueList');
 const queueEmpty = $('queueEmpty'), queueCount = $('queueCount');
 const searchResults = $('searchResults'), manualUrl = $('manualUrl'), manualAddBtn = $('manualAddBtn');
 const toast = $('toast');
+const playerToggle = $('playerToggle');
+const playerWrap = $('playerWrap');
+const playerContainer = $('playerContainer');
+const fallback = $('fallback');
+const ytLink = $('ytLink');
+
+// --- Player toggle ---
+playerToggle.onclick = () => {
+  playerActive = !playerActive;
+  playerToggle.classList.toggle('active', playerActive);
+  playerToggle.textContent = playerActive ? '📺 Player Aktif' : '📺 Aktifkan Player';
+  playerWrap.classList.toggle('show', playerActive);
+  // Load YT API once
+  if (playerActive && !window.YT) {
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+  }
+  localStorage.setItem('playerActive', playerActive);
+  // If current song exists, load it
+  if (playerActive && state.current) {
+    loadVideo(state.current.id);
+  }
+};
+
+// Restore player state
+const savedPlayerActive = localStorage.getItem('playerActive');
+if (savedPlayerActive === 'true') {
+  playerActive = true;
+  playerToggle.classList.add('active');
+  playerToggle.textContent = '📺 Player Aktif';
+  playerWrap.classList.add('show');
+  if (!window.YT) {
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+  }
+}
+
+function onYouTubeIframeAPIReady() {
+  ytPlayer = new YT.Player(playerContainer, {
+    height: '100%',
+    width: '100%',
+    playerVars: { autoplay: 1, controls: 1, rel: 0, enablejsapi: 1, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        const savedVol = localStorage.getItem('volume');
+        if (savedVol !== null) ytPlayer.setVolume(parseInt(savedVol));
+        if (state.current) loadVideo(state.current.id);
+      },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.ENDED) {
+          fetch('/api/ended', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+        } else if (e.data === YT.PlayerState.PLAYING && $('playerContainer').classList.contains('show')) {
+          // Ensure player stays visible when playing
+        }
+      },
+      onError: () => {
+        fallback.classList.add('show');
+      },
+    },
+  });
+}
+
+function loadVideo(id) {
+  if (!playerActive || !ytPlayer || !ytPlayer.loadVideoById) return;
+  fallback.classList.remove('show');
+  const ytUrl = 'https://www.youtube.com/watch?v=' + id;
+  ytLink.href = ytUrl;
+  ytPlayer.loadVideoById(id);
+  const savedVol = localStorage.getItem('volume');
+  if (savedVol !== null) ytPlayer.setVolume(parseInt(savedVol));
+}
 
 // --- SSE real-time updates ---
 const es = new EventSource('/api/events');
@@ -346,8 +454,8 @@ es.onmessage = e => {
   updateUI();
   if (state.current && state.current.id !== lastPlayedId) {
     lastPlayedId = state.current.id;
-    if (window.innerWidth > 700) {
-      openPlayer(state.current.id);
+    if (playerActive) {
+      loadVideo(state.current.id);
     }
   }
 };
@@ -357,23 +465,12 @@ fetch('/api/state').then(r => r.json()).then(s => {
   state = s;
   lastPlayedId = s.current ? s.current.id : null;
   updateUI();
+  if (playerActive && state.current) loadVideo(state.current.id);
 });
 
 fetch('/api/ip').then(r => r.json()).then(d => {
-  $('ipNote').innerHTML = `📱 <a href="http://${d.ip}:${d.port}" target="_blank">${d.ip}:${d.port}</a>`;
+  $('ipNote').innerHTML = `📱 <a href="https://${window.location.hostname}" target="_blank">${window.location.hostname}</a>`;
 });
-
-const PLAYER_WIN = 'karaoke_player';
-const PLAYER_HTML = 'player.html';
-let playerWin = null;
-
-function openPlayer(id) {
-  if (playerWin && !playerWin.closed) {
-    playerWin.location.href = PLAYER_HTML + '?v=' + id;
-  } else {
-    playerWin = window.open(PLAYER_HTML + '?v=' + id, PLAYER_WIN);
-  }
-}
 
 // --- Top bar controls ---
 const volSlider = $('volSlider');
@@ -392,7 +489,7 @@ volSlider.oninput = () => {
   const v = parseInt(volSlider.value);
   localStorage.setItem('volume', v);
   updateVolIcon(v);
-  if (playerWin && !playerWin.closed) playerWin.postMessage({ type: 'volume', value: v }, '*');
+  if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(v);
 };
 
 volIcon.onclick = () => {
@@ -411,12 +508,18 @@ function updateVolIcon(v) {
 }
 
 btnPlayPause.onclick = () => {
-  if (playerWin && !playerWin.closed) playerWin.postMessage({ type: 'playpause' }, '*');
+  if (ytPlayer && ytPlayer.getPlayerState) {
+    const s = ytPlayer.getPlayerState();
+    if (s === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+    else ytPlayer.playVideo();
+  }
 };
 
 btnNext.onclick = async () => {
   const r = await apiPost('/api/next', {});
-  if (r.ok && r.current) openPlayer(r.current.id);
+  if (r.ok && r.current) {
+    if (playerActive) loadVideo(r.current.id);
+  }
 };
 
 // --- API helpers ---
@@ -599,10 +702,9 @@ function updateUI() {
       <div class="info">
         <div class="title">${eH(c.title)}</div>
         <div class="channel">${eH(c.channel || '')}</div>
-      </div>
-      <button class="btn-sm btn-tv" id="reopenPlayer">📺 Buka Player</button>
-    </div>`;
-    document.getElementById('reopenPlayer').onclick = () => openPlayer(state.current.id);
+      </div>` +
+      (playerActive ? '' : '<button class="btn-sm btn-tv" onclick="playerToggle.click()">📺 Nyalakan Player</button>') +
+    `</div>`;
   } else {
     nowPlayingArea.innerHTML = '<div class="empty-state">Belum ada lagu</div>';
   }
